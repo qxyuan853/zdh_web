@@ -1,6 +1,9 @@
 package com.zyc.zdh.util;
 
-import org.codehaus.groovy.jsr223.GroovyScriptEngineFactory;
+import groovy.lang.GroovyClassLoader;
+import org.codehaus.groovy.control.CompilerConfiguration;
+import org.codehaus.groovy.control.customizers.SecureASTCustomizer;
+import org.codehaus.groovy.jsr223.GroovyScriptEngineImpl;
 
 import javax.script.*;
 import java.util.ArrayList;
@@ -23,8 +26,7 @@ public class GroovyFactory {
      * @throws ScriptException
      */
     public static Object execExpress(String script, Map<String,Object> params) throws ScriptException {
-        GroovyScriptEngineFactory scriptEngineFactory = new GroovyScriptEngineFactory();
-        ScriptEngine scriptEngine = scriptEngineFactory.getScriptEngine();
+        ScriptEngine scriptEngine = secureScriptEngine();
         Bindings bindings = scriptEngine.getContext().getBindings(ScriptContext.ENGINE_SCOPE);
         if(params != null && params.size()>0){
             for (String key: params.keySet()){
@@ -35,8 +37,7 @@ public class GroovyFactory {
     }
 
     public static Object execExpress(String script, String function_name, Map<String,Object> params) throws ScriptException, NoSuchMethodException {
-        GroovyScriptEngineFactory scriptEngineFactory = new GroovyScriptEngineFactory();
-        ScriptEngine scriptEngine = scriptEngineFactory.getScriptEngine();
+        ScriptEngine scriptEngine = secureScriptEngine();
         Bindings bindings = scriptEngine.getContext().getBindings(ScriptContext.ENGINE_SCOPE);
         List<String> list = new ArrayList<>();
 
@@ -48,6 +49,20 @@ public class GroovyFactory {
         }
         scriptEngine.eval(script);
         return ((Invocable)scriptEngine).invokeFunction(function_name, list.toArray());
+    }
+
+    private static ScriptEngine secureScriptEngine() {
+        SecureASTCustomizer secure = new SecureASTCustomizer();
+        secure.setIndirectImportCheckEnabled(true);
+        secure.setReceiversBlackList(java.util.Arrays.asList(
+                "java.lang.Runtime", "java.lang.ProcessBuilder", "java.lang.System",
+                "java.lang.Class", "java.lang.ClassLoader", "java.lang.Thread",
+                "groovy.lang.GroovyShell", "groovy.lang.GroovyClassLoader",
+                "javax.script.ScriptEngineManager"));
+        CompilerConfiguration cc = new CompilerConfiguration();
+        cc.addCompilationCustomizers(secure);
+        GroovyClassLoader loader = new GroovyClassLoader(Thread.currentThread().getContextClassLoader(), cc);
+        return new GroovyScriptEngineImpl(loader);
     }
 
 }
